@@ -41,6 +41,8 @@ const SlideEditor = ({ onTableSelect, onTableCellSelect, showGridlines = true, s
   const [isEditingContent, setIsEditingContent] = useState(false);
   const [isEditingLeftContent, setIsEditingLeftContent] = useState(false);
   const [isEditingRightContent, setIsEditingRightContent] = useState(false);
+  const [canvasSize, setCanvasSize] = useState({ width: 960, height: 540 });
+  const containerRef = useRef(null);
   const titleRef = useRef(null);
   const contentRef = useRef(null);
   const leftContentRef = useRef(null);
@@ -49,6 +51,36 @@ const SlideEditor = ({ onTableSelect, onTableCellSelect, showGridlines = true, s
 
   const slide = slides[currentSlide] || {};
   const layoutType = (slide.layoutMeta && slide.layoutMeta.type) || slide.layout || 'title-content';
+
+  // Responsive canvas sizing
+  useEffect(() => {
+    const updateCanvasSize = () => {
+      if (!containerRef.current) return;
+      const container = containerRef.current;
+      const containerWidth = container.clientWidth;
+      const containerHeight = container.clientHeight;
+      const aspectRatio = 16 / 9;
+      
+      let width, height;
+      if (containerWidth / containerHeight > aspectRatio) {
+        height = containerHeight;
+        width = height * aspectRatio;
+      } else {
+        width = containerWidth;
+        height = width / aspectRatio;
+      }
+      
+      setCanvasSize({ width, height });
+    };
+
+    updateCanvasSize();
+    const timeoutId = setTimeout(updateCanvasSize, 100);
+    window.addEventListener('resize', updateCanvasSize);
+    return () => {
+      clearTimeout(timeoutId);
+      window.removeEventListener('resize', updateCanvasSize);
+    };
+  }, []);
 
 
   
@@ -361,11 +393,9 @@ const SlideEditor = ({ onTableSelect, onTableCellSelect, showGridlines = true, s
   };
 
   return (
-    <div
-      className="editor-wrapper h-[calc(100vh-80px)] overflow-hidden bg-white dark:bg-black flex flex-col"
-    >
+    <div className="editor-wrapper flex flex-col bg-white dark:bg-black h-full w-full">
       {/* Text Formatting Ribbon */}
-      <div className="flex-shrink-0 flex-grow-0">
+      <div className="flex-shrink-0">
         <TextFormattingRibbon 
           selectedElement={selectedElement}
           onFormatChange={handleFormatChange}
@@ -374,16 +404,16 @@ const SlideEditor = ({ onTableSelect, onTableCellSelect, showGridlines = true, s
       </div>
 
       {/* Slide Canvas */}
-      <div className="flex justify-center items-center flex-1 pt-2 pb-6">
-        <div className="relative" style={{ transform: `scale(${Math.min(zoomLevel / 100, 0.4)})`, transformOrigin: 'center' }}>
-          <div
-            className={`slide-canvas relative overflow-hidden ${slide.patternClass || ''}`}
-            style={{
-              width: '960px',
-              height: '540px',
-              backgroundColor: slide.background || (isDark ? '#000000' : '#ffffff')
-            }}
-          >
+      <div ref={containerRef} className="flex-1 flex justify-center items-center w-full overflow-hidden">
+        <div
+          className={`slide-canvas relative overflow-hidden ${slide.patternClass || ''}`}
+          style={{
+            width: `${canvasSize.width}px`,
+            height: `${canvasSize.height}px`,
+            backgroundColor: slide.background || (isDark ? '#000000' : '#ffffff'),
+            boxShadow: '0 4px 20px rgba(0,0,0,0.15)'
+          }}
+        >
             {/* Microsoft PowerPoint Exact Layouts */}
             {layoutType === 'blank' && (
               <div
@@ -1116,7 +1146,6 @@ const SlideEditor = ({ onTableSelect, onTableCellSelect, showGridlines = true, s
               );
             })}
           </div>
-        </div>
       </div>
 
       {/* Modals */}
